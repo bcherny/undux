@@ -6,8 +6,7 @@ const ALL: ALL = '__ALL__'
 
 interface State<Messages extends object> {
   callChain: Set<keyof Messages | ALL>
-  observables: Map<keyof Messages | ALL, Observable<any>[]>
-  observers: Map<keyof Messages | ALL, Observer<any>[]>
+  observers: Map<keyof Messages | ALL, Set<Observer<any>>>
 }
 
 const CYCLE_ERROR_MESSAGE =
@@ -19,7 +18,6 @@ const CYCLE_ERROR_MESSAGE =
 export class Emitter<Messages extends object> {
   private state: State<Messages> = {
     callChain: new Set(),
-    observables: new Map(),
     observers: new Map(),
   }
 
@@ -67,35 +65,27 @@ export class Emitter<Messages extends object> {
   /// private
 
   private createChannel<K extends keyof Messages>(key: K | ALL) {
-    if (!this.state.observers.has(key)) {
-      this.state.observers.set(key, [])
-    }
-    if (!this.state.observables.has(key)) {
-      this.state.observables.set(key, [])
-    }
-    const observable: Observable<Messages[K]> = new Observable((_) => {
-      this.state.observers.get(key)!.push(_)
-      return () => this.deleteChannel(key, observable)
+    return new Observable<Messages[K]>((observer) => {
+      let observers = this.state.observers.get(key)
+      if (!observers) {
+        observers = new Set()
+        this.state.observers.set(key, observers)
+      }
+      observers.add(observer)
+      return () => this.removeObserver(key, observer)
     })
-    this.state.observables.get(key)!.push(observable)
-    return observable
   }
 
-  private deleteChannel<K extends keyof Messages>(
+  private removeObserver<K extends keyof Messages>(
     key: K | ALL,
-    observable: Observable<Messages[K]>,
+    observer: Observer<Messages[K]>,
   ) {
-    if (!this.state.observables.has(key)) {
+    const observers = this.state.observers.get(key)
+    if (!observers) {
       return
     }
-    const array = this.state.observables.get(key)!
-    const index = array.indexOf(observable)
-    if (index < 0) {
-      return
-    }
-    array.splice(index, 1)
-    if (!array.length) {
-      this.state.observables.delete(key)
+    observers.delete(observer)
+    if (!observers.size) {
       this.state.observers.delete(key)
     }
   }
@@ -104,10 +94,11 @@ export class Emitter<Messages extends object> {
     key: K | ALL,
     value: Messages[K],
   ) {
-    this.state.observers.get(key)!.forEach((_) => _.next(value))
+    // Copy, so that observers added while emitting wait for the next value
+    Array.from(this.state.observers.get(key)!).forEach((_) => _.next(value))
   }
 
   private hasChannel<K extends keyof Messages>(key: K | ALL): boolean {
-    return this.state.observables.has(key)
+    return this.state.observers.has(key)
   }
 }
