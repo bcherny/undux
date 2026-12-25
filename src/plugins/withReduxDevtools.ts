@@ -3,6 +3,12 @@ import { StoreDefinition } from '..'
 export function withReduxDevtools<State extends object>(
   store: StoreDefinition<State>,
 ): StoreDefinition<State> {
+  // The extension hangs off `window`. Server rendering has no `window`, and reading
+  // it threw `window is not defined` before the missing-extension fallback could run.
+  if (typeof window === 'undefined') {
+    return store
+  }
+
   let devtools = window.__REDUX_DEVTOOLS_EXTENSION__
 
   if (!devtools) {
