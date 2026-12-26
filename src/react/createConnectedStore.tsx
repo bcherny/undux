@@ -111,7 +111,13 @@ export function createConnectedStore<State extends object>(
   return {
     Container,
     useStore() {
-      return React.useContext(Context)
+      let store = React.useContext(Context)
+      if (!isInitialized(store)) {
+        throw Error(
+          '[Undux] useStore() does not seem to be nested in an Undux <Container>. To fix this error, be sure to render the component in the <Container>...</Container> component that you got back from calling createConnectedStore().',
+        )
+      }
+      return store
     },
     withStore,
   }

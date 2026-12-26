@@ -31,7 +31,7 @@ describe('createConnectedStoreAs (context)', () => {
       return <>{stores.a.get('b')}</>
     }
     expect(() => render(<A />)).toThrow(
-      "Cannot read properties of undefined (reading 'get')",
+      /useStores\(\) does not seem to be nested/,
     )
   })
 })

@@ -30,6 +30,8 @@ describe('createConnectedStore (context)', () => {
       let store = S.useStore()
       return <>{store.get('a')}</>
     }
-    expect(() => render(<A />)).toThrow(/store.get is not a function/)
+    expect(() => render(<A />)).toThrow(
+      /useStore\(\) does not seem to be nested/,
+    )
   })
 })
